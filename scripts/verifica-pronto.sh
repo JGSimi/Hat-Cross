@@ -121,12 +121,19 @@ fi
 
 VOLTAS=$(( $(cat "$VOLTAS_ARQ" 2>/dev/null || echo 0) + 1 ))
 
-if [ "$VOLTAS" -gt "$MAX" ]; then
+# Passou das voltas: segura uma última vez só pra sessão reportar (o systemMessage de um
+# Stop com exit 0 só aparece pro usuário, o Claude não lê). Na volta seguinte, libera.
+if [ "$VOLTAS" -gt "$(( MAX + 1 ))" ]; then
   rm -f "$VOLTAS_ARQ"
-  MSG="Verificação do OBJETIVO.md ainda vermelha depois de $MAX voltas (falhou: $FALHOU). Pare de girar: anote na issue o que trava e reporte."
-  python3 -c 'import json,sys; print(json.dumps({"systemMessage": sys.argv[1]}))' "$MSG" 2>/dev/null \
-    || printf '{"systemMessage": "%s"}\n' "$(printf '%s' "$MSG" | tr '"\\' "'/")"
   exit 0
+fi
+if [ "$VOLTAS" -gt "$MAX" ]; then
+  printf '%s' "$VOLTAS" > "$VOLTAS_ARQ"
+  {
+    echo "A verificação do OBJETIVO.md continua vermelha depois de $MAX voltas (falhou: $FALHOU)."
+    echo "Pare de tentar consertar. Anote na issue o que trava e o que você tentou, diga isso na resposta e encerre: na próxima parada o hook libera."
+  } >&2
+  exit 2
 fi
 
 printf '%s' "$VOLTAS" > "$VOLTAS_ARQ"

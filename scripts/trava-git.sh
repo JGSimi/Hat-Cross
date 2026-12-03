@@ -38,6 +38,12 @@ case "$CMD" in
   *disableAllHooks*) nega "não desliga os hooks do projeto." ;;
 esac
 
+# Opção global entre "git" e o subcomando (git -C pasta push, git -c x=y push, git --git-dir=… push)
+# não pode esconder um push: tira ela antes de olhar. A pasta do -C é onde se lê a branch atual.
+DIR_C="$(printf '%s\n' "$CMD" | grep -oE 'git[[:space:]]+-C[[:space:]]+[^[:space:];&|]+' | head -n1 | awk '{print $3}' | tr -d "\"'")"
+DIR_C="${DIR_C/#\~/$HOME}"
+CMD="$(printf '%s\n' "$CMD" | sed -E 's/git(([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)|([[:space:]]+--[a-z-]+(=[^[:space:]]+)?))+[[:space:]]+push/git push/g')"
+
 if [[ "$CMD" =~ git[[:space:]]+push ]]; then
   # Só o trecho de cada "git push" até o próximo ; & | conta (evita pegar o -f de um "rm -f" antes).
   PUSHES="$(printf '%s\n' "$CMD" | grep -oE 'git[[:space:]]+push[^;&|]*' || true)"
@@ -48,7 +54,7 @@ if [[ "$CMD" =~ git[[:space:]]+push ]]; then
   if [[ "$CMD" =~ git[[:space:]]+push[^\;\&\|]*[[:space:]:](main|master)([[:space:]]|$) ]]; then
     nega "push direto na main não. Suba numa branch e abra PR."
   fi
-  ATUAL="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  ATUAL="$(git ${DIR_C:+-C "$DIR_C"} rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
   if [[ "$ATUAL" == "main" || "$ATUAL" == "master" ]] && \
      ! [[ "$CMD" =~ git[[:space:]]+push[^\;\&\|]*[[:space:]][^-[:space:]][^[:space:]]*[[:space:]]+[^-[:space:]] ]]; then
     nega "você está na $ATUAL: push daqui iria direto pra ela. Crie uma branch e abra PR."
