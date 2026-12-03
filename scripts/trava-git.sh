@@ -39,8 +39,10 @@ case "$CMD" in
 esac
 
 if [[ "$CMD" =~ git[[:space:]]+push ]]; then
-  if [[ "$CMD" =~ (^|[[:space:]])(-f|--force|--force-with-lease|--force-if-includes)([[:space:]=]|$) ]] || \
-     [[ "$CMD" =~ git[[:space:]]+push[^\;\&\|]*[[:space:]]\+[^[:space:]]+ ]]; then
+  # Só o trecho de cada "git push" até o próximo ; & | conta (evita pegar o -f de um "rm -f" antes).
+  PUSHES="$(printf '%s\n' "$CMD" | grep -oE 'git[[:space:]]+push[^;&|]*' || true)"
+  if [[ "$PUSHES" =~ (^|[[:space:]])(-f|--force|--force-with-lease|--force-if-includes)([[:space:]=]|$) ]] || \
+     [[ "$PUSHES" =~ (^|[[:space:]])\+[^[:space:]]+ ]]; then
     nega "force-push não. Faça um commit novo em cima."
   fi
   if [[ "$CMD" =~ git[[:space:]]+push[^\;\&\|]*[[:space:]:](main|master)([[:space:]]|$) ]]; then
